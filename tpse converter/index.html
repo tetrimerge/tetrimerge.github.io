@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tetrimerge — combine & build .tpse packs</title>
+  <style>
+    :root {
+      --bg: #070b10;
+      --surface: #0c141d;
+      --surface-2: #101c28;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-hover: rgba(94, 186, 214, 0.45);
+      --cyan: #5ebad6;
+      --cyan-dim: #255469;
+      --yellow: #ffd43b;
+      --text: #e6eff6;
+      --muted: #7f95a6;
+      --danger: #ff6b6b;
+      --success: #51cf66;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Bahnschrift', 'DIN Alternate', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #102536 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 18px 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--cyan), #1f6feb);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px;
+      padding: 8px;
+      box-shadow: 0 6px 20px rgba(94, 186, 214, 0.25);
+    }
+
+    .logo-badge span {
+      background: #071018;
+      border-radius: 2px;
+    }
+
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-transform: lowercase;
+      color: #ffffff;
+    }
+
+    .brand-title span {
+      color: var(--cyan);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-2);
+    }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 13px;
+      margin-bottom: 18px;
+      width: fit-content;
+    }
+
+    .mode-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .mode-tab.active {
+      background: #17344a;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    /* Dropzones Grid */
+    .slots-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 14px;
+      align-items: stretch;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .slots-grid {
+        grid-template-columns: 1fr;
+      }
+      .swap-wrap {
+        justify-content: center;
+      }
+    }
+
+    .drop-card {
+      background: linear-gradient(180deg, #0c151f 0%, #091119 100%);
+      border: 1.5px dashed rgba(94, 186, 214, 0.3);
+      border-radius: 16px;
+      padding: 20px;
+      min-height: 195px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.18s, background 0.18s, transform 0.15s;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .drop-card:hover,
+    .drop-card.dragover {
+      border-color: var(--cyan);
+      border-style: solid;
+      background: #0e1c2b;
+    }
+
+    .drop-card.loaded {
+      border-style: solid;
+      border-color: rgba(81, 207, 102, 0.45);
+    }
+
+    .slot-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slot-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(94, 186, 214, 0.12);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    .clear-slot {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .drop-card.loaded .clear-slot {
+      display: inline-block;
+    }
+
+    .clear-slot:hover {
+      color: var(--danger);
+      background: rgba(255, 107, 107, 0.1);
+    }
+
+    .slot-body {
+      margin: 14px 0;
+    }
+
+    .slot-filename {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      word-break: break-all;
+      margin-bottom: 4px;
+    }
+
+    .slot-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .slot-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .mini-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #132333;
+      color: #b4cadb;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .swap-wrap {
+      display: flex;
+      align-items: center;
+    }
+
+    .swap-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.18s, border-color 0.15s;
+    }
+
+    .swap-btn:hover {
+      border-color: var(--cyan);
+      transform: rotate(180deg);
+    }
+
+    /* Controls & Conflict Inspector */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #c9d6df;
+    }
+
+    .strategy-group {
+      display: flex;
+      background: #070d14;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .strat-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .strat-btn.active {
+      background: #18344a;
+      color: #ffffff;
+    }
+
+    .keys-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .key-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      background: #081018;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .key-row.conflict {
+      border-color: rgba(255, 212, 59, 0.35);
+    }
+
+    .key-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #e6eff6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .key-detail {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .conflict-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(255, 212, 59, 0.15);
+      color: var(--yellow);
+      text-transform: uppercase;
+    }
+
+    .only-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(94, 186, 214, 0.14);
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .source-toggle {
+      display: flex;
+      gap: 4px;
+      background: #050a0f;
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .src-choice {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .src-choice.active {
+      background: var(--cyan);
+      color: #061320;
+    }
+
+    .src-choice.skip.active {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    /* Asset to TPSE Converter Grid */
+    .converter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .converter-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .conv-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .conv-drop {
+      background: #070e16;
+      border: 1.5px dashed rgba(94, 186, 214, 0.32);
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .conv-drop:hover,
+    .conv-drop.dragover {
+      border-color: var(--cyan);
+      border-style: solid;
+      background: #0c1a28;
+    }
+
+    .conv-drop-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .conv-drop-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .select-input,
+    .text-input {
+      background: #060d14;
+      border: 1px solid var(--border);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 11px;
+      border-radius: 9px;
+      outline: none;
+      width: 100%;
+    }
+
+    .select-input:focus,
+    .text-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .preview-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #060d14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .preview-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      object-fit: contain;
+      background: repeating-conic-gradient(#101b26 0% 25%, #091017 0% 50%) 50% / 12px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .track-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #060d14;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+    }
+
+    .track-item span {
+      font-weight: 700;
+      color: #dce8f2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 220px;
+    }
+
+    .track-item small {
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    .conv-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Export Bar */
+    .export-bar {
+      background: linear-gradient(90deg, #0c1824 0%, #143347 100%);
+      border: 1px solid rgba(94, 186, 214, 0.3);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .name-input-wrap {
+      display: flex;
+      align-items: center;
+      background: #060d14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+    }
+
+    .name-input-wrap input {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 4px;
+      outline: none;
+      width: 200px;
+    }
+
+    .name-input-wrap span {
+      color: var(--cyan);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .export-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #5ebad6 0%, #2b8cb0 100%);
+      border: none;
+      color: #041019;
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(94, 186, 214, 0.25);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #102436;
+      border: 1px solid var(--cyan);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-badge" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <div class="brand-title">tetri<span>merge</span></div>
+          <div class="brand-sub">merge .tpse packs or convert images &amp; music zips into .tpse offline</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="pill-btn" id="loadSampleBtn" type="button">Load Demo Packs</button>
+        <button class="pill-btn" id="resetAllBtn" type="button">Reset All</button>
+      </div>
+    </header>
+
+    <!-- Mode Switcher -->
+    <div class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-tab="merge" type="button">1. Merge .TPSE Packs</button>
+      <button class="mode-tab" data-tab="convert" type="button">2. Image / Music ZIP → .TPSE</button>
+    </div>
+
+    <!-- TAB 1: MERGE TWO TPSE FILES -->
+    <div class="view-section active" id="tab-merge">
+      <div class="slots-grid">
+        <div class="drop-card" id="dropA">
+          <div class="slot-top">
+            <span class="slot-tag">Pack A (Base)</span>
+            <button class="clear-slot" id="clearA" type="button">Remove</button>
+          </div>
+          <div class="slot-body">
+            <div class="slot-filename" id="nameA">Drop primary .tpse file</div>
+            <div class="slot-meta" id="metaA">Click to browse or drag &amp; drop here</div>
+            <div class="slot-badges" id="badgesA"></div>
+          </div>
+          <input type="file" id="fileA" accept=".tpse,application/json" hidden />
+        </div>
+
+        <div class="swap-wrap">
+          <button class="swap-btn" id="swapBtn" type="button" title="Swap Pack A and Pack B">⇄</button>
+        </div>
+
+        <div class="drop-card" id="dropB">
+          <div class="slot-top">
+            <span class="slot-tag">Pack B (Overlay)</span>
+            <button class="clear-slot" id="clearB" type="button">Remove</button>
+          </div>
+          <div class="slot-body">
+            <div class="slot-filename" id="nameB">Drop secondary .tpse file</div>
+            <div class="slot-meta" id="metaB">Click to browse or drag &amp; drop here</div>
+            <div class="slot-badges" id="badgesB"></div>
+          </div>
+          <input type="file" id="fileB" accept=".tpse,application/json" hidden />
+        </div>
+      </div>
+
+      <!-- Per-Key Conflict Resolver & Inspector -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title" id="inspectorTitle">Pack Contents &amp; Conflict Resolver</div>
+          <div class="strategy-group">
+            <button class="strat-btn active" data-strat="B" type="button">Prefer Pack B</button>
+            <button class="strat-btn" data-strat="A" type="button">Prefer Pack A</button>
+            <button class="strat-btn" data-strat="SMART" type="button">Smart Merge Arrays</button>
+          </div>
+        </div>
+
+        <div class="keys-list" id="keysList">
+          <div class="empty-state">
+            Upload one or two <strong>.tpse</strong> files above (or build one from an image/music ZIP in Tab 2) to inspect and export.
+          </div>
+        </div>
+      </div>
+
+      <!-- Output & Export -->
+      <div class="export-bar">
+        <div class="name-input-wrap">
+          <input type="text" id="outName" value="merged_pack" placeholder="output filename" />
+          <span>.tpse</span>
+        </div>
+
+        <div class="export-actions">
+          <button class="pill-btn" id="copyJsonBtn" type="button" disabled>Copy JSON</button>
+          <button class="primary-btn" id="downloadBtn" type="button" disabled>Download Merged .tpse</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: IMAGE OR MUSIC ZIP TO TPSE -->
+    <div class="view-section" id="tab-convert">
+      <div class="converter-grid">
+        <!-- Image -> TPSE Card -->
+        <div class="conv-card">
+          <div>
+            <div class="panel-title" style="margin-bottom: 10px;">Image File → .TPSE</div>
+            <div class="conv-drop" id="imgDrop">
+              <div class="conv-drop-title" id="imgDropTitle">Drop PNG / JPG / GIF / WEBP</div>
+              <div class="conv-drop-sub" id="imgDropSub">Convert a skin sprite sheet, ghost, board, or background</div>
+              <input type="file" id="imgFileInput" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <div id="imgPreviewWrap" style="display:none;" class="preview-box">
+            <img id="imgPreviewThumb" class="preview-thumb" alt="Preview" />
+            <div>
+              <div id="imgPreviewName" style="font-size:12.5px;font-weight:800;color:#fff;word-break:break-all;"></div>
+              <div id="imgPreviewDims" style="font-size:11px;color:var(--muted);margin-top:2px;"></div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label class="field-label" for="imgTargetKey">Target .TPSE Slot</label>
+            <select id="imgTargetKey" class="select-input">
+              <option value="skin">Block Skin (skin)</option>
+              <option value="ghost">Ghost Piece Skin (ghost)</option>
+              <option value="backgrounds">Custom Background (backgrounds)</option>
+              <option value="board">Custom Board Overlay (board)</option>
+              <option value="queue">Custom Queue Frame (queue)</option>
+              <option value="grid">Custom Grid Texture (grid)</option>
+            </select>
+          </div>
+
+          <div class="conv-actions">
+            <button class="primary-btn" id="dlImgTpseBtn" type="button" disabled>Download .tpse</button>
+            <button class="pill-btn" id="sendImgToMergeBtn" type="button" disabled>Send to Pack B</button>
+          </div>
+        </div>
+
+        <!-- Music ZIP / Audio -> TPSE Card -->
+        <div class="conv-card">
+          <div>
+            <div class="panel-title" style="margin-bottom: 10px;">Music ZIP or Audio → .TPSE</div>
+            <div class="conv-drop" id="zipDrop">
+              <div class="conv-drop-title" id="zipDropTitle">Drop .ZIP Music Pack or .MP3/.OGG/.WAV</div>
+              <div class="conv-drop-sub" id="zipDropSub">Extracts audio tracks directly in your browser (zero server upload)</div>
+              <input type="file" id="zipFileInput" accept=".zip,audio/*,.mp3,.ogg,.wav,.flac,.m4a" multiple hidden />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label class="field-label" for="musicModeSelect">Audio Assignment Mode</label>
+            <select id="musicModeSelect" class="select-input">
+              <option value="music">Custom BGM Playlist (music + musicGraph)</option>
+              <option value="sfx">Custom Sound Effects Atlas (sfx)</option>
+            </select>
+          </div>
+
+          <div class="track-list" id="trackList">
+            <div style="font-size:11.5px;color:var(--muted);text-align:center;padding:12px;">
+              No audio tracks extracted yet.
+            </div>
+          </div>
+
+          <div class="conv-actions">
+            <button class="primary-btn" id="dlMusicTpseBtn" type="button" disabled>Download .tpse</button>
+            <button class="pill-btn" id="sendMusicToMergeBtn" type="button" disabled>Send to Pack B</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      A: null,
+      B: null,
+      strategy: 'B',
+      overrides: {},
+      imgAsset: null,   // { name, size, dataUrl, width, height }
+      audioTracks: []   // [{ name, mime, dataUrl, size }]
+    };
+
+    const CATEGORY_LABELS = {
+      skin: 'Block Skin',
+      ghost: 'Ghost Skin',
+      skinAnim: 'Animated Skin',
+      ghostAnim: 'Animated Ghost',
+      skinAnimMeta: 'Anim Metadata',
+      ghostAnimMeta: 'Ghost Anim Meta',
+      sfx: 'Custom SFX',
+      sfxEnabled: 'SFX Toggle',
+      music: 'Custom Music',
+      musicGraph: 'Music Graph',
+      backgrounds: 'Backgrounds',
+      bgEnabled: 'BG Toggle',
+      animatedBackground: 'Animated BG',
+      board: 'Custom Board',
+      queue: 'Custom Queue',
+      grid: 'Custom Grid',
+      touchControlConfig: 'Touch Controls',
+      misc: 'Misc Settings'
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+    }
+
+    function downloadTpseObject(obj, baseFilename) {
+      const jsonStr = JSON.stringify(obj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const cleanName = (baseFilename || 'pack').trim().replace(/\.tpse$/i, '');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cleanName}.tpse`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${cleanName}.tpse`);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.mode-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.view-section').forEach((sec) => {
+        sec.classList.toggle('active', sec.id === 'tab-' + tabName);
+      });
+    }
+
+    document.querySelectorAll('.mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    /* ================= MERGER LOGIC ================= */
+    function detectBadges(data) {
+      const badges = [];
+      if (data.skin || data.skinAnim) badges.push('Blocks');
+      if (data.ghost || data.ghostAnim) badges.push('Ghost');
+      if (data.sfx || data.customSoundAtlas) badges.push('SFX');
+      if (data.music || data.musicGraph) badges.push('Music');
+      if (data.backgrounds || data.animatedBackground) badges.push('Backgrounds');
+      if (data.board || data.queue || data.grid) badges.push('UI / Board');
+      if (!badges.length) badges.push(Object.keys(data).length + ' Keys');
+      return badges;
+    }
+
+    function describeValue(val) {
+      if (Array.isArray(val)) return `Array (${val.length} item${val.length === 1 ? '' : 's'})`;
+      if (val && typeof val === 'object') return `Object (${Object.keys(val).length} entries)`;
+      if (typeof val === 'string') {
+        if (val.startsWith('data:image')) return `Embedded Image (${formatBytes(val.length)})`;
+        if (val.startsWith('data:audio')) return `Embedded Audio (${formatBytes(val.length)})`;
+        return val.length > 36 ? val.slice(0, 36) + '…' : val;
+      }
+      return String(val);
+    }
+
+    function loadPack(slot, file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('Invalid .tpse JSON object');
+          }
+          state[slot] = { name: file.name, size: file.size, data: parsed };
+          state.overrides = {};
+          renderAll();
+          showToast(`Loaded ${file.name} into Pack ${slot}`);
+        } catch (err) {
+          showToast('Error: Not a valid .tpse JSON file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderSlot(slot) {
+      const pack = state[slot];
+      const card = $('drop' + slot);
+      const nameEl = $('name' + slot);
+      const metaEl = $('meta' + slot);
+      const badgesEl = $('badges' + slot);
+
+      if (!pack) {
+        card.classList.remove('loaded');
+        nameEl.textContent = slot === 'A' ? 'Drop primary .tpse file' : 'Drop secondary .tpse file';
+        metaEl.textContent = 'Click to browse or drag & drop here';
+        badgesEl.innerHTML = '';
+        return;
+      }
+
+      card.classList.add('loaded');
+      nameEl.textContent = pack.name;
+      metaEl.textContent = `${formatBytes(pack.size)} • ${Object.keys(pack.data).length} top-level keys`;
+      badgesEl.innerHTML = detectBadges(pack.data)
+        .map((b) => `<span class="mini-badge">${b}</span>`)
+        .join('');
+    }
+
+    function getAllKeys() {
+      const set = new Set();
+      if (state.A) Object.keys(state.A.data).forEach((k) => set.add(k));
+      if (state.B) Object.keys(state.B.data).forEach((k) => set.add(k));
+      return Array.from(set);
+    }
+
+    function resolveChoice(key, inA, inB) {
+      if (state.overrides[key]) return state.overrides[key];
+      if (inA && inB) {
+        if (state.strategy === 'SMART') {
+          const vA = state.A.data[key];
+          const vB = state.B.data[key];
+          if (Array.isArray(vA) && Array.isArray(vB)) return 'SMART';
+          return 'B';
+        }
+        return state.strategy;
+      }
+      return inA ? 'A' : 'B';
+    }
+
+    function renderInspector() {
+      const list = $('keysList');
+      const keys = getAllKeys();
+
+      if (!keys.length) {
+        $('inspectorTitle').textContent = 'Pack Contents & Conflict Resolver';
+        list.innerHTML = `<div class="empty-state">Upload one or two <strong>.tpse</strong> files above (or build one from an image/music ZIP in Tab 2) to inspect and export.</div>`;
+        $('downloadBtn').disabled = true;
+        $('copyJsonBtn').disabled = true;
+        return;
+      }
+
+      let conflictCount = 0;
+      list.innerHTML = keys.map((key) => {
+        const inA = !!(state.A && Object.prototype.hasOwnProperty.call(state.A.data, key));
+        const inB = !!(state.B && Object.prototype.hasOwnProperty.call(state.B.data, key));
+        const isConflict = inA && inB;
+        if (isConflict) conflictCount++;
+
+        const choice = resolveChoice(key, inA, inB);
+        const label = CATEGORY_LABELS[key] || key;
+        const canSmart = isConflict && Array.isArray(state.A.data[key]) && Array.isArray(state.B.data[key]);
+
+        const detailText = isConflict
+          ? `A: ${describeValue(state.A.data[key])}  |  B: ${describeValue(state.B.data[key])}`
+          : inA
+            ? `Pack A: ${describeValue(state.A.data[key])}`
+            : `Pack B: ${describeValue(state.B.data[key])}`;
+
+        return `
+          <div class="key-row ${isConflict ? 'conflict' : ''}">
+            <div>
+              <div class="key-name">
+                <span>${label}</span>
+                <code style="font-size:11px;color:#6f889c;">(${key})</code>
+                ${isConflict ? '<span class="conflict-pill">Overlap</span>' : `<span class="only-pill">Only ${inA ? 'A' : 'B'}</span>`}
+              </div>
+              <div class="key-detail">${detailText}</div>
+            </div>
+
+            <div class="source-toggle" data-key="${key}">
+              ${inA ? `<button class="src-choice ${choice === 'A' ? 'active' : ''}" data-val="A" type="button">Pack A</button>` : ''}
+              ${inB ? `<button class="src-choice ${choice === 'B' ? 'active' : ''}" data-val="B" type="button">Pack B</button>` : ''}
+              ${canSmart ? `<button class="src-choice ${choice === 'SMART' ? 'active' : ''}" data-val="SMART" type="button">Combine</button>` : ''}
+              <button class="src-choice skip ${choice === 'SKIP' ? 'active' : ''}" data-val="SKIP" type="button">Exclude</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      $('inspectorTitle').textContent = `Pack Contents (${keys.length} keys • ${conflictCount} overlap${conflictCount === 1 ? '' : 's'})`;
+      $('downloadBtn').disabled = false;
+      $('copyJsonBtn').disabled = false;
+    }
+
+    function buildMergedObject() {
+      const merged = {};
+      for (const key of getAllKeys()) {
+        const inA = !!(state.A && Object.prototype.hasOwnProperty.call(state.A.data, key));
+        const inB = !!(state.B && Object.prototype.hasOwnProperty.call(state.B.data, key));
+        const choice = resolveChoice(key, inA, inB);
+
+        if (choice === 'SKIP') continue;
+        if (choice === 'A' && inA) merged[key] = structuredClone(state.A.data[key]);
+        else if (choice === 'B' && inB) merged[key] = structuredClone(state.B.data[key]);
+        else if (choice === 'SMART' && inA && inB) {
+          merged[key] = [...structuredClone(state.A.data[key]), ...structuredClone(state.B.data[key])];
+        }
+      }
+      return merged;
+    }
+
+    function renderAll() {
+      renderSlot('A');
+      renderSlot('B');
+      renderInspector();
+    }
+
+    ['A', 'B'].forEach((slot) => {
+      const card = $('drop' + slot);
+      const input = $('file' + slot);
+      const clearBtn = $('clear' + slot);
+
+      card.addEventListener('click', (e) => {
+        if (e.target === clearBtn) return;
+        input.click();
+      });
+      input.addEventListener('change', (e) => loadPack(slot, e.target.files[0]));
+      card.addEventListener('dragover', (e) => { e.preventDefault(); card.classList.add('dragover'); });
+      card.addEventListener('dragleave', () => card.classList.remove('dragover'));
+      card.addEventListener('drop', (e) => {
+        e.preventDefault();
+        card.classList.remove('dragover');
+        loadPack(slot, e.dataTransfer.files[0]);
+      });
+
+      clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state[slot] = null;
+        state.overrides = {};
+        input.value = '';
+        renderAll();
+      });
+    });
+
+    $('swapBtn').addEventListener('click', () => {
+      [state.A, state.B] = [state.B, state.A];
+      state.overrides = {};
+      renderAll();
+      showToast('Swapped Pack A and Pack B');
+    });
+
+    document.querySelectorAll('.strat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.strat-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.strategy = btn.dataset.strat;
+        state.overrides = {};
+        renderInspector();
+      });
+    });
+
+    $('keysList').addEventListener('click', (e) => {
+      const btn = e.target.closest('.src-choice');
+      if (!btn) return;
+      const key = btn.parentElement.dataset.key;
+      state.overrides[key] = btn.dataset.val;
+      renderInspector();
+    });
+
+    $('downloadBtn').addEventListener('click', () => {
+      downloadTpseObject(buildMergedObject(), $('outName').value || 'merged_pack');
+    });
+
+    $('copyJsonBtn').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(JSON.stringify(buildMergedObject()));
+      showToast('Copied merged .tpse JSON to clipboard');
+    });
+
+    /* ================= IMAGE -> TPSE LOGIC ================= */
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a valid image file (PNG, JPG, GIF, WEBP)');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          state.imgAsset = {
+            name: file.name,
+            size: file.size,
+            dataUrl,
+            width: img.width,
+            height: img.height
+          };
+          $('imgPreviewWrap').style.display = 'flex';
+          $('imgPreviewThumb').src = dataUrl;
+          $('imgPreviewName').textContent = file.name;
+          $('imgPreviewDims').textContent = `${img.width}×${img.height}px • ${formatBytes(file.size)}`;
+          $('dlImgTpseBtn').disabled = false;
+          $('sendImgToMergeBtn').disabled = false;
+          showToast(`Loaded image ${file.name}`);
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function buildImageTpse() {
+      const asset = state.imgAsset;
+      const target = $('imgTargetKey').value;
+      if (!asset) return {};
+      if (target === 'backgrounds') {
+        return {
+          bgEnabled: true,
+          backgrounds: [
+            {
+              id: asset.name.replace(/\.[^.]+$/, ''),
+              type: 'image',
+              src: asset.dataUrl
+            }
+          ]
+        };
+      }
+      return { [target]: asset.dataUrl };
+    }
+
+    $('imgDrop').addEventListener('click', () => $('imgFileInput').click());
+    $('imgFileInput').addEventListener('change', (e) => handleImageFile(e.target.files[0]));
+    $('imgDrop').addEventListener('dragover', (e) => { e.preventDefault(); $('imgDrop').classList.add('dragover'); });
+    $('imgDrop').addEventListener('dragleave', () => $('imgDrop').classList.remove('dragover'));
+    $('imgDrop').addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('imgDrop').classList.remove('dragover');
+      handleImageFile(e.dataTransfer.files[0]);
+    });
+
+    $('dlImgTpseBtn').addEventListener('click', () => {
+      if (!state.imgAsset) return;
+      const base = state.imgAsset.name.replace(/\.[^.]+$/, '') + '_' + $('imgTargetKey').value;
+      downloadTpseObject(buildImageTpse(), base);
+    });
+
+    $('sendImgToMergeBtn').addEventListener('click', () => {
+      if (!state.imgAsset) return;
+      const tpseObj = buildImageTpse();
+      const raw = JSON.stringify(tpseObj);
+      state.B = {
+        name: state.imgAsset.name.replace(/\.[^.]+$/, '') + '.tpse',
+        size: raw.length,
+        data: tpseObj
+      };
+      state.overrides = {};
+      renderAll();
+      switchTab('merge');
+      showToast('Sent converted image pack to Pack B!');
+    });
+
+    /* ================= ZERO-DEPENDENCY ZIP EXTRACTOR & AUDIO -> TPSE ================= */
+    const AUDIO_EXT_MIME = {
+      mp3: 'audio/mpeg',
+      ogg: 'audio/ogg',
+      wav: 'audio/wav',
+      flac: 'audio/flac',
+      m4a: 'audio/mp4',
+      webm: 'audio/webm'
+    };
+
+    function bytesToBase64(uint8) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < uint8.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, uint8.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    async function inflateRawBytes(compressedUint8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Browser does not support DecompressionStream');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(compressedUint8);
+      writer.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
+    async function extractAudioFromZip(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+      const decoder = new TextDecoder('utf-8');
+      const extracted = [];
+
+      // Locate End of Central Directory (EOCD) signature 0x06054b50
+      let eocdOffset = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      if (eocdOffset === -1) throw new Error('Invalid ZIP archive (missing EOCD)');
+
+      const totalEntries = view.getUint16(eocdOffset + 10, true);
+      let cdOffset = view.getUint32(eocdOffset + 16, true);
+
+      for (let idx = 0; idx < totalEntries; idx++) {
+        if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+        const method = view.getUint16(cdOffset + 10, true);
+        const compSize = view.getUint32(cdOffset + 20, true);
+        const nameLen = view.getUint16(cdOffset + 28, true);
+        const extraLen = view.getUint16(cdOffset + 30, true);
+        const commentLen = view.getUint16(cdOffset + 32, true);
+        const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+        const rawName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+        cdOffset += 46 + nameLen + extraLen + commentLen;
+
+        const baseName = rawName.split('/').pop();
+        if (!baseName || baseName.startsWith('._') || rawName.includes('__MACOSX')) continue;
+
+        const ext = (baseName.split('.').pop() || '').toLowerCase();
+        const mime = AUDIO_EXT_MIME[ext];
+        if (!mime) continue;
+
+        // Read Local File Header
+        const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+        const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+        const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+        const slice = bytes.subarray(dataStart, dataStart + compSize);
+
+        let fileBytes;
+        if (method === 0) {
+          fileBytes = slice;
+        } else if (method === 8) {
+          fileBytes = await inflateRawBytes(slice);
+        } else {
+          continue; // unsupported compression method
+        }
+
+        const dataUrl = `data:${mime};base64,${bytesToBase64(fileBytes)}`;
+        extracted.push({ name: baseName, mime, dataUrl, size: fileBytes.byteLength });
+      }
+
+      return extracted;
+    }
+
+    async function handleAudioOrZipFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const tracks = [];
+      for (const file of files) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (ext === 'zip') {
+          try {
+            showToast(`Extracting ${file.name}…`);
+            const buf = await file.arrayBuffer();
+            const fromZip = await extractAudioFromZip(buf);
+            tracks.push(...fromZip);
+          } catch (err) {
+            showToast(`ZIP error: ${err.message}`);
+          }
+        } else if (AUDIO_EXT_MIME[ext] || file.type.startsWith('audio/')) {
+          const dataUrl = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = (e) => res(e.target.result);
+            r.readAsDataURL(file);
+          });
+          tracks.push({
+            name: file.name,
+            mime: file.type || AUDIO_EXT_MIME[ext] || 'audio/mpeg',
+            dataUrl,
+            size: file.size
+          });
+        }
+      }
+
+      if (!tracks.length) {
+        showToast('No .mp3, .ogg, .wav, or .flac tracks found');
+        return;
+      }
+
+      state.audioTracks = tracks;
+      $('trackList').innerHTML = tracks
+        .map((t) => `<div class="track-item"><span>${t.name}</span><small>${formatBytes(t.size)}</small></div>`)
+        .join('');
+      $('dlMusicTpseBtn').disabled = false;
+      $('sendMusicToMergeBtn').disabled = false;
+      showToast(`Extracted ${tracks.length} audio track${tracks.length === 1 ? '' : 's'}`);
+    }
+
+    function buildAudioTpse() {
+      const mode = $('musicModeSelect').value;
+      if (mode === 'sfx') {
+        const customSounds = {};
+        state.audioTracks.forEach((t) => {
+          const key = t.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+          customSounds[key] = t.dataUrl;
+        });
+        return {
+          sfxEnabled: true,
+          sfx: customSounds
+        };
+      }
+
+      const songs = state.audioTracks.map((t, idx) => ({
+        id: `song_${idx + 1}`,
+        name: t.name.replace(/\.[^.]+$/, ''),
+        src: t.dataUrl,
+        override: 'menu'
+      }));
+      return {
+        musicEnabled: true,
+        music: songs
+      };
+    }
+
+    $('zipDrop').addEventListener('click', () => $('zipFileInput').click());
+    $('zipFileInput').addEventListener('change', (e) => handleAudioOrZipFiles(e.target.files));
+    $('zipDrop').addEventListener('dragover', (e) => { e.preventDefault(); $('zipDrop').classList.add('dragover'); });
+    $('zipDrop').addEventListener('dragleave', () => $('zipDrop').classList.remove('dragover'));
+    $('zipDrop').addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('zipDrop').classList.remove('dragover');
+      handleAudioOrZipFiles(e.dataTransfer.files);
+    });
+
+    $('dlMusicTpseBtn').addEventListener('click', () => {
+      if (!state.audioTracks.length) return;
+      downloadTpseObject(buildAudioTpse(), 'custom_audio_pack');
+    });
+
+    $('sendMusicToMergeBtn').addEventListener('click', () => {
+      if (!state.audioTracks.length) return;
+      const tpseObj = buildAudioTpse();
+      const raw = JSON.stringify(tpseObj);
+      state.B = {
+        name: `audio_pack_${state.audioTracks.length}tracks.tpse`,
+        size: raw.length,
+        data: tpseObj
+      };
+      state.overrides = {};
+      renderAll();
+      switchTab('merge');
+      showToast('Sent converted audio pack to Pack B!');
+    });
+
+    /* ================= DEMO & RESET ================= */
+    $('loadSampleBtn').addEventListener('click', () => {
+      state.A = {
+        name: 'neon_blocks_v2.tpse',
+        size: 48210,
+        data: {
+          skin: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+          ghost: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+          backgrounds: [{ id: 'bg_grid', type: 'image' }]
+        }
+      };
+      state.B = {
+        name: 'arcade_sfx_and_bg.tpse',
+        size: 194500,
+        data: {
+          sfxEnabled: true,
+          sfx: 'data:audio/ogg;base64,T2dnUwACAAAAAAAAAAA=',
+          backgrounds: [{ id: 'bg_cyber', type: 'image' }],
+          bgEnabled: true
+        }
+      };
+      state.overrides = {};
+      renderAll();
+      switchTab('merge');
+      showToast('Loaded sample packs to test merging');
+    });
+
+    $('resetAllBtn').addEventListener('click', () => {
+      state.A = null;
+      state.B = null;
+      state.overrides = {};
+      state.imgAsset = null;
+      state.audioTracks = [];
+      $('fileA').value = '';
+      $('fileB').value = '';
+      $('imgFileInput').value = '';
+      $('zipFileInput').value = '';
+      $('imgPreviewWrap').style.display = 'none';
+      $('dlImgTpseBtn').disabled = true;
+      $('sendImgToMergeBtn').disabled = true;
+      $('dlMusicTpseBtn').disabled = true;
+      $('sendMusicToMergeBtn').disabled = true;
+      $('trackList').innerHTML = `<div style="font-size:11.5px;color:var(--muted);text-align:center;padding:12px;">No audio tracks extracted yet.</div>`;
+      renderAll();
+      showToast('Cleared all packs and converters');
+    });
+  </script>
+</body>
+</html>
